@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IAF Tejas Mission - Pilot Aditya</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      user-select: none;
+    }
+
+    body {
+      background: #050b14;
+      color: #e2e8f0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .game-wrapper {
+      position: relative;
+      width: 100%;
+      max-width: 820px;
+      height: 520px;
+      background: #071318;
+      border: 2px solid #1e293b;
+      border-radius: 14px;
+      overflow: hidden;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.75);
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Overlay Screens (Start / Intro / Game Over) */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+      background: rgba(5, 11, 20, 0.9);
+      z-index: 10;
+    }
+
+    .overlay.hidden {
+      display: none;
+    }
+
+    .badge {
+      background: rgba(249, 115, 22, 0.16);
+      border: 1px solid #f97316;
+      color: #fb923c;
+      padding: 4px 14px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      letter-spacing: 1px;
+      margin-bottom: 12px;
+    }
+
+    h1 {
+      font-size: clamp(1.6rem, 4vw, 2.4rem);
+      color: #38bdf8;
+      letter-spacing: 1px;
+      margin-bottom: 10px;
+    }
+
+    p {
+      max-width: 520px;
+      color: #94a3b8;
+      font-size: 0.95rem;
+      line-height: 1.5;
+      margin-bottom: 20px;
+    }
+
+    .btn {
+      background: linear-gradient(135deg, #0284c7, #2563eb);
+      color: #ffffff;
+      border: none;
+      padding: 12px 28px;
+      font-size: 1rem;
+      font-weight: 700;
+      border-radius: 999px;
+      cursor: pointer;
+      letter-spacing: 0.5px;
+      box-shadow: 0 8px 20px rgba(37, 99, 235, 0.4);
+      transition: transform 0.15s;
+    }
+
+    .btn:hover {
+      transform: scale(1.05);
+    }
+
+    /* Intro Radar Screen */
+    #introScreen {
+      background: radial-gradient(circle at center, #082f23 0%, #03110d 100%);
+    }
+
+    .radar-circle {
+      position: relative;
+      width: 190px;
+      height: 190px;
+      border-radius: 50%;
+      border: 2px solid #22c55e;
+      box-shadow: 0 0 25px rgba(34, 197, 94, 0.35), inset 0 0 25px rgba(34, 197, 94, 0.25);
+      margin-bottom: 18px;
+      overflow: hidden;
+    }
+
+    .radar-circle::before,
+    .radar-circle::after {
+      content: "";
+      position: absolute;
+      inset: 22%;
+      border-radius: 50%;
+      border: 1px dashed rgba(34, 197, 94, 0.5);
+    }
+
+    .radar-circle::after {
+      inset: 44%;
+    }
+
+    .radar-sweep {
+      position: absolute;
+      inset: 0;
+      background: conic-gradient(from 0deg, rgba(34, 197, 94, 0.55) 0deg, transparent 75deg);
+      animation: spin 1.6s linear infinite;
+    }
+
+    .blip {
+      position: absolute;
+      width: 10px;
+      height: 10px;
+      background: #ef4444;
+      border-radius: 50%;
+      box-shadow: 0 0 10px #ef4444;
+      animation: blink 0.6s infinite alternate;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    @keyframes blink {
+      from { opacity: 0.2; transform: scale(0.8); }
+      to { opacity: 1; transform: scale(1.3); }
+    }
+
+    .alert-box {
+      border: 2px solid #ef4444;
+      background: rgba(239, 68, 68, 0.14);
+      padding: 12px 20px;
+      border-radius: 10px;
+      max-width: 560px;
+    }
+
+    .alert-title {
+      color: #f87171;
+      font-weight: 800;
+      font-size: 1.05rem;
+      letter-spacing: 1px;
+      margin-bottom: 6px;
+    }
+
+    .mission-line {
+      color: #facc15;
+      font-weight: 800;
+      font-size: clamp(1rem, 2.8vw, 1.3rem);
+      min-height: 54px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* HUD during active play */
+    .hud {
+      position: absolute;
+      top: 12px;
+      left: 14px;
+      right: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+      z-index: 5;
+      font-size: 0.9rem;
+      font-weight: 700;
+    }
+
+    .hud-pill {
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid #334155;
+      padding: 6px 14px;
+      border-radius: 8px;
+      color: #e2e8f0;
+    }
+
+    /* Mobile / Touch Controls */
+    .touch-controls {
+      display: flex;
+      gap: 12px;
+      margin-top: 12px;
+    }
+
+    .ctrl-btn {
+      background: #1e293b;
+      color: #f8fafc;
+      border: 1px solid #475569;
+      padding: 10px 18px;
+      border-radius: 10px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .ctrl-btn.fire {
+      background: #dc2626;
+      border-color: #f87171;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="game-wrapper">
+    <!-- Live HUD -->
+    <div class="hud">
+      <div class="hud-pill">PILOT: <span style="color:#38bdf8;">ADITYA</span> | JET: <span style="color:#facc15;">HAL TEJAS</span></div>
+      <div class="hud-pill">SCORE: <span id="scoreVal" style="color:#4ade80;">0</span> &nbsp;|&nbsp; INTEGRITY: <span id="hpVal" style="color:#f87171;">100%</span></div>
+    </div>
+
+    <canvas id="gameCanvas" width="820" height="520"></canvas>
+
+    <!-- 1. Start Screen -->
+    <div class="overlay" id="startScreen">
+      <div class="badge">INDIAN AIR FORCE • AIR DEFENSE SIMULATOR</div>
+      <h1>OPERATION TEJAS</h1>
+      <p>
+        Radar alert initiate karne ke liye neeche button dabayein. Emergency horn ke baad Pilot Aditya akele Tejas fighter jet lekar mission par udaan bharenge!
+      </p>
+      <button class="btn" onclick="startSequence()">ACTIVATE RADAR & SOUND</button>
+    </div>
+
+    <!-- 2. Animated Radar + Emergency Horn Intro -->
+    <div class="overlay hidden" id="introScreen">
+      <div class="radar-circle">
+        <div class="radar-sweep"></div>
+        <div class="blip" style="top: 38px; left: 118px;"></div>
+        <div class="blip" style="top: 115px; left: 52px; animation-delay: 0.25s;"></div>
+      </div>
+
+      <div class="alert-box">
+        <div class="alert-title">🚨 IAF RADAR EMERGENCY ALERT 🚨</div>
+        <div class="mission-line" id="introText">SCANNING INDIAN AIRSPACE...</div>
+      </div>
+    </div>
+
+    <!-- 3. Game Over Screen -->
+    <div class="overlay hidden" id="gameOverScreen">
+      <div class="badge">MISSION DEBRIEF</div>
+      <h1 id="endHeading">MISSION COMPLETE</h1>
+      <p id="finalScoreText">Pilot Aditya scored 0 points!</p>
+      <button class="btn" onclick="restartMission()">FLY AGAIN</button>
+    </div>
+  </div>
+
+  <!-- On-screen buttons for mobile or mouse users -->
+  <div class="touch-controls">
+    <button class="ctrl-btn" onmousedown="keys.ArrowLeft=true" onmouseup="keys.ArrowLeft=false" ontouchstart="keys.ArrowLeft=true" ontouchend="keys.ArrowLeft=false">◀ LEFT</button>
+    <button class="ctrl-btn" onmousedown="keys.ArrowUp=true" onmouseup="keys.ArrowUp=false" ontouchstart="keys.ArrowUp=true" ontouchend="keys.ArrowUp=false">▲ UP</button>
+    <button class="ctrl-btn" onmousedown="keys.ArrowDown=true" onmouseup="keys.ArrowDown=false" ontouchstart="keys.ArrowDown=true" ontouchend="keys.ArrowDown=false">▼ DOWN</button>
+    <button class="ctrl-btn" onmousedown="keys.ArrowRight=true" onmouseup="keys.ArrowRight=false" ontouchstart="keys.ArrowRight=true" ontouchend="keys.ArrowRight=false">RIGHT ▶</button>
+    <button class="ctrl-btn fire" onclick="dropBomb()">💣 DROP BOMB (SPACE)</button>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+
+    // --- Web Audio API Sound Generator (No external MP3 needed) ---
+    let audioCtx = null;
+
+    function initAudio() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === "suspended") {
+        audioCtx.resume();
+      }
+    }
+
+    function playEmergencyHorn() {
+      initAudio();
+      const now = audioCtx.currentTime;
+      // Dual-tone Air Force emergency horn siren
+      for (let i = 0; i < 3; i++) {
+        const start = now + i * 1.1;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(340, start);
+        osc.frequency.linearRampToValueAtTime(620, start + 0.5);
+        osc.frequency.linearRampToValueAtTime(340, start + 1.0);
+
+        gain.gain.setValueAtTime(0.18, start);
+        gain.gain.exponentialRampToValueAtTime(0.01, start + 1.02);
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(start);
+        osc.stop(start + 1.05);
+      }
+    }
+
+    function playRadarBeep() {
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(1100, now);
+      gain.gain.setValueAtTime(0.12, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.15);
+    }
+
+    function playBombDropSound() {
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(520, now);
+      osc.frequency.exponentialRampToValueAtTime(130, now + 0.35);
+      gain.gain.setValueAtTime(0.16, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.37);
+    }
+
+    function playExplosionSound() {
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      const bufferSize = audioCtx.sampleRate * 0.35;
+      const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) {
+        data[i] = (Math.random() * 2 - 1) * (1 - i / bufferSize);
+      }
+      const noise = audioCtx.createBufferSource();
+      noise.buffer = buffer;
+
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = "lowpass";
+      filter.frequency.setValueAtTime(420, now);
+
+      const gain = audioCtx.createGain();
+      gain.gain.setValueAtTime(0.3, now);
+      gain.gain.exponentialRampToValueAtTime(0.01, now + 0.35);
+
+      noise.connect(filter);
+      filter.connect(gain);
+      gain.connect(audioCtx.destination);
+      noise.start(now);
+    }
+
+    // --- Intro Sequence Controller ---
+    function startSequence() {
+      document.getElementById("startScreen").classList.add("hidden");
+      const intro = document.getElementById("introScreen");
+      const introText = document.getElementById("introText");
+      intro.classList.remove("hidden");
+
+      playEmergencyHorn();
+      playRadarBeep();
+
+      introText.textContent = "MULTIPLE TARGETS DETECTED ON INDIAN RADAR...";
+
+      setTimeout(() => {
+        playRadarBeep();
+        introText.textContent = "TEJAS FIGHTER JET IS READY FOR MISSION!";
+      }, 1500);
+
+      setTimeout(() => {
+        playRadarBeep();
+        introText.textContent = "FIGHTER PILOT ADITYA TAKING OFF SOLO! ✈️🇮🇳";
+      }, 3100);
+
+      setTimeout(() => {
+        intro.classList.add("hidden");
+        startGame();
+      }, 4800);
+    }
+
+    // --- Playable Game State ---
+    let gameRunning = false;
+    let score = 0;
+    let hp = 100;
+    let frameCount = 0;
+
+    const jet = {
+      x: 110,
+      y: 120,
+      w: 84,
+      h: 34,
+      speed: 5.5
+    };
+
+    let bombs = [];
+    let targets = [];
+    let incomingDrones = [];
+    let explosions = [];
+    let clouds = [];
+
+    const keys = {};
+    window.addEventListener("keydown", (e) => {
+      keys[e.code] = true;
+      if (e.code === "Space" && gameRunning) {
+        e.preventDefault();
+        dropBomb();
+      }
+    });
+    window.addEventListener("keyup", (e) => {
+      keys[e.code] = false;
+    });
+
+    function initWorld() {
+      score = 0;
+      hp = 100;
+      frameCount = 0;
+      jet.x = 110;
+      jet.y = 120;
+      bombs = [];
+      targets = [];
+      incomingDrones = [];
+      explosions = [];
+      clouds = [];
+
+      for (let i = 0; i < 6; i++) {
+        clouds.push({
+          x: Math.random() * canvas.width,
+          y: 50 + Math.random() * 200,
+          w: 70 + Math.random() * 60,
+          speed: 0.8 + Math.random() * 0.8
+        });
+      }
+      updateHud();
+    }
+
+    function updateHud() {
+      document.getElementById("scoreVal").textContent = score;
+      document.getElementById("hpVal").textContent = `${Math.max(0, hp)}%`;
+    }
+
+    function dropBomb() {
+      if (!gameRunning) return;
+      if (bombs.length >= 4) return;
+      bombs.push({
+        x: jet.x + jet.w * 0.45,
+        y: jet.y + jet.h,
+        vx: 2.2,
+        vy: 3.5,
+        r: 7
+      });
+      playBombDropSound();
+    }
+
+    function spawnGroundTarget() {
+      targets.push({
+        x: canvas.width + 40,
+        y: canvas.height - 62,
+        w: 58,
+        h: 34,
+        speed: 2.4 + Math.min(2.5, score / 250)
+      });
+    }
+
+    function spawnAirObstacle() {
+      incomingDrones.push({
+        x: canvas.width + 30,
+        y: 65 + Math.random() * 260,
+        w: 44,
+        h: 20,
+        speed: 3.6 + Math.min(3, score / 200)
+      });
+    }
+
+    function createExplosion(x, y, color = "#f97316") {
+      playExplosionSound();
+      for (let i = 0; i < 16; i++) {
+        const angle = (Math.PI * 2 * i) / 16;
+        const spd = 1.5 + Math.random() * 3.5;
+        explosions.push({
+          x,
+          y,
+          vx: Math.cos(angle) * spd,
+          vy: Math.sin(angle) * spd,
+          life: 24,
+          color
+        });
+      }
+    }
+
+    function drawTejasJet(x, y) {
+      ctx.save();
+      ctx.translate(x, y);
+
+      // Afterburner flame
+      const flameLen = 14 + Math.random() * 10;
+      ctx.fillStyle = "#f97316";
+      ctx.beginPath();
+      ctx.moveTo(0, 14);
+      ctx.lineTo(-flameLen, 18);
+      ctx.lineTo(0, 22);
+      ctx.closePath();
+      ctx.fill();
+
+      // Delta wing & fuselage (HAL Tejas silhouette)
+      ctx.fillStyle = "#94a3b8";
+      ctx.beginPath();
+      ctx.moveTo(84, 18); // nose cone
+      ctx.lineTo(54, 11);
+      ctx.lineTo(14, 2);  // tail fin top
+      ctx.lineTo(4, 13);
+      ctx.lineTo(0, 22);
+      ctx.lineTo(56, 25);
+      ctx.closePath();
+      ctx.fill();
+
+      // Delta main wing
+      ctx.fillStyle = "#64748b";
+      ctx.beginPath();
+      ctx.moveTo(52, 18);
+      ctx.lineTo(14, 32);
+      ctx.lineTo(22, 18);
+      ctx.closePath();
+      ctx.fill();
+
+      // Cockpit canopy
+      ctx.fillStyle = "#38bdf8";
+      ctx.beginPath();
+      ctx.ellipse(56, 13, 12, 4.5, 0.1, 0, Math.PI * 2);
+      ctx.fill();
+
+      // IAF Tricolor fin flash
+      ctx.fillStyle = "#f97316";
+      ctx.fillRect(11, 7, 3, 6);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(14, 7, 3, 6);
+      ctx.fillStyle = "#16a34a";
+      ctx.fillRect(17, 7, 3, 6);
+
+      // Pilot callsign label above jet
+      ctx.fillStyle = "#facc15";
+      ctx.font = "bold 11px sans-serif";
+      ctx.fillText("CAPT. ADITYA", 14, -4);
+
+      ctx.restore();
+    }
+
+    function update() {
+      frameCount++;
+
+      // Move jet
+      if (keys.ArrowLeft && jet.x > 20) jet.x -= jet.speed;
+      if (keys.ArrowRight && jet.x < canvas.width - jet.w - 30) jet.x += jet.speed;
+      if (keys.ArrowUp && jet.y > 48) jet.y -= jet.speed;
+      if (keys.ArrowDown && jet.y < canvas.height - 115) jet.y += jet.speed;
+
+      // Clouds
+      clouds.forEach((c) => {
+        c.x -= c.speed;
+        if (c.x + c.w < 0) c.x = canvas.width + 20;
+      });
+
+      // Spawn ground targets & aerial drones
+      if (frameCount % 95 === 0) spawnGroundTarget();
+      if (frameCount % 130 === 0) spawnAirObstacle();
+
+      // Update bombs
+      for (let i = bombs.length - 1; i >= 0; i--) {
+        const b = bombs[i];
+        b.x += b.vx;
+        b.y += b.vy;
+        b.vy += 0.16; // gravity
+
+        // Hit ground
+        if (b.y >= canvas.height - 28) {
+          createExplosion(b.x, canvas.height - 30, "#facc15");
+          bombs.splice(i, 1);
+          continue;
+        }
+
+        // Check collision with ground targets
+        for (let j = targets.length - 1; j >= 0; j--) {
+          const t = targets[j];
+          if (b.x > t.x && b.x < t.x + t.w && b.y > t.y && b.y < t.y + t.h) {
+            createExplosion(t.x + t.w / 2, t.y + t.h / 2, "#ef4444");
+            targets.splice(j, 1);
+            bombs.splice(i, 1);
+            score += 50;
+            updateHud();
+            break;
+          }
+        }
+      }
+
+      // Move ground targets
+      for (let i = targets.length - 1; i >= 0; i--) {
+        targets[i].x -= targets[i].speed;
+        if (targets[i].x + targets[i].w < 0) {
+          targets.splice(i, 1);
+        }
+      }
+
+      // Move aerial obstacles & check jet collision
+      for (let i = incomingDrones.length - 1; i >= 0; i--) {
+        const d = incomingDrones[i];
+        d.x -= d.speed;
+
+        if (
+          jet.x < d.x + d.w &&
+          jet.x + jet.w > d.x &&
+          jet.y < d.y + d.h &&
+          jet.y + jet.h > d.y
+        ) {
+          createExplosion(d.x, d.y, "#ef4444");
+          incomingDrones.splice(i, 1);
+          hp -= 25;
+          updateHud();
+          if (hp <= 0) {
+            endGame();
+            return;
+          }
+          continue;
+        }
+
+        if (d.x + d.w < 0) {
+          incomingDrones.splice(i, 1);
+        }
+      }
+
+      // Update explosion particles
+      for (let i = explosions.length - 1; i >= 0; i--) {
+        const p = explosions[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.life--;
+        if (p.life <= 0) explosions.splice(i, 1);
+      }
+    }
+
+    function draw() {
+      // Sky gradient
+      const sky = ctx.createLinearGradient(0, 0, 0, canvas.height);
+      sky.addColorStop(0, "#0b192c");
+      sky.addColorStop(1, "#1e3a5f");
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Subtle clouds
+      ctx.fillStyle = "rgba(255, 255, 255, 0.08)";
+      clouds.forEach((c) => {
+        ctx.beginPath();
+        ctx.roundRect(c.x, c.y, c.w, 22, 12);
+        ctx.fill();
+      });
+
+      // Ground terrain
+      ctx.fillStyle = "#14532d";
+      ctx.fillRect(0, canvas.height - 28, canvas.width, 28);
+      ctx.fillStyle = "#22c55e";
+      ctx.fillRect(0, canvas.height - 30, canvas.width, 3);
+
+      // Ground targets (Bunkers / Radar bases)
+      targets.forEach((t) => {
+        ctx.fillStyle = "#dc2626";
+        ctx.fillRect(t.x, t.y, t.w, t.h);
+        ctx.fillStyle = "#facc15";
+        ctx.fillRect(t.x + 10, t.y + 8, t.w - 20, 6);
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 10px sans-serif";
+        ctx.fillText("TARGET", t.x + 9, t.y + 27);
+      });
+
+      // Aerial obstacles
+      incomingDrones.forEach((d) => {
+        ctx.fillStyle = "#f97316";
+        ctx.beginPath();
+        ctx.moveTo(d.x, d.y + d.h / 2);
+        ctx.lineTo(d.x + d.w, d.y);
+        ctx.lineTo(d.x + d.w - 8, d.y + d.h / 2);
+        ctx.lineTo(d.x + d.w, d.y + d.h);
+        ctx.closePath();
+        ctx.fill();
+      });
+
+      // Bombs
+      bombs.forEach((b) => {
+        ctx.fillStyle = "#facc15";
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // Player Tejas Jet
+      drawTejasJet(jet.x, jet.y);
+
+      // Explosions
+      explosions.forEach((p) => {
+        ctx.fillStyle = p.color;
+        ctx.globalAlpha = p.life / 24;
+   
